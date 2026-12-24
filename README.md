@@ -3,7 +3,7 @@
 Sets ownership and file modes on a Moodle installation according to Moodle's
 own security guidance, in two selectable models.
 
-- **Release:** 26.10
+- **Release:** 26.12
 - **Author:** Daniele Lolli (UncleDan)
 - **Licence:** GPL-3.0
 - **Applies to:** Moodle 4.x and 5.x (the permission model is branch independent)
@@ -51,7 +51,7 @@ models, antivirus quarantine, and every database-backed setting.
 
 After a run, the web service can no longer write to `lib/`, `install/`,
 `admin/` outside `tool` and `report`, `vendor/`, `.git/`, `index.php`,
-`version.php` or `config.php`. It retains write access to the 43 plugin type
+`version.php` or `config.php`. It retains write access to the 47 plugin type
 directories and to moodledata.
 
 The trade-off: the plugin type directories are made writable **recursively**,
@@ -76,7 +76,7 @@ The web user is detected automatically, trying `www-data`, then `apache`, then
 ## Usage
 
 ```
-moodle_permissions_manager.sh [OPTIONS]
+tkl-set-moodle-perms [OPTIONS]
 ```
 
 | Option | Description |
@@ -97,16 +97,16 @@ moodle_permissions_manager.sh [OPTIONS]
 
 ```bash
 # see what would happen, changing nothing
-./moodle_permissions_manager.sh --dry-run
+./tkl-set-moodle-perms --dry-run
 
 # usual case: paths read from config.php
-sudo ./moodle_permissions_manager.sh --semi-harden
+sudo ./tkl-set-moodle-perms --semi-harden
 
 # full TurnKey-style lockdown, then purge caches
-sudo ./moodle_permissions_manager.sh --harden --clear-cache
+sudo ./tkl-set-moodle-perms --harden --clear-cache
 
 # explicit paths, nothing read from config.php
-sudo ./moodle_permissions_manager.sh -mp /srv/moodle -md /srv/moodledata -sh
+sudo ./tkl-set-moodle-perms -mp /srv/moodle -md /srv/moodledata -sh
 ```
 
 ---
@@ -128,11 +128,19 @@ the start of a line, which is how real Moodle configs are written.
 The header reports where each path came from: `(argument)`, `(config.php)` or
 `(default)`.
 
+### Code layout, with or without `public/`
+
+From Moodle 5.1 on, the web files and the plugin directories are in `public/`,
+while `config.php`, `vendor/`, `admin/cli` and `.git` stay in its parent. The
+layout is detected from the files, not from the version, so the same script
+works on older releases too. The Moodle path is the directory that contains
+`public/`; if `public/` itself is given or read, its parent is used.
+
 ---
 
 ## Plugin type directories
 
-`--semi-harden` grants group write on 43 plugin type roots, defined in the
+`--semi-harden` grants group write on 47 plugin type roots, defined in the
 `PLUGIN_TYPE_DIRS` array near the top of the script:
 
 ```
@@ -141,11 +149,12 @@ admin/tool  admin/report
 question/type  question/behaviour  question/format  question/bank
 course/format  availability/condition  calendar/type  message/output
 repository  portfolio  plagiarism  webservice
-cache/stores  cache/locks  contenttype  customfield/field  dataformat
-files/converter  gradingform  grade/export  grade/import  grade/report
-h5p/h5plib  lib/antivirus  lib/editor  media/player  payment/gateway
+cache/stores  cache/locks  contentbank/contenttype  customfield/field
+dataformat  files/converter  grade/grading/form  grade/penalty
+grade/export  grade/import  grade/report
+h5p/h5plib  lib/antivirus  lib/editor  lib/mlbackend  media/player  payment/gateway
 search/engine  user/profile/field  communication/provider
-ai/provider  ai/placement  mnet/service
+ai/provider  ai/placement  mnet/service  sms/gateway  course/report
 ```
 
 Entries that do not exist are skipped and counted, so the same list works
@@ -219,6 +228,17 @@ Codes 4 and 7 are reserved and no longer returned.
 ## History
 
 The version scheme is `YY.MM`.
+
+### 26.12
+
+- **`public/` layout (Moodle 5.1+) supported**, detected from the files; older
+  releases are handled as before. Without `-mp`, only `public/` was processed,
+  leaving out `config.php`, `vendor/` and `.git`; with `-mp`, `--semi-harden`
+  found no plugin directory.
+- **Plugin type list aligned with Moodle core**, checked on 4.0.5, 4.5, 5.0 and
+  5.3: `contentbank/contenttype` and `grade/grading/form` had the wrong path;
+  `grade/penalty`, `lib/mlbackend`, `sms/gateway` and `course/report` were
+  missing.
 
 ### 26.09
 
